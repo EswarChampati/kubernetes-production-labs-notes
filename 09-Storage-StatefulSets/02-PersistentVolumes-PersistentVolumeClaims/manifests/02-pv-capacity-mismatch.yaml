@@ -1,0 +1,51 @@
+# Task: Create a 1Gi PV and request 2Gi through a PVC.
+
+# Concepts covered:
+#   - PV capacity
+#   - PVC storage requests
+#   - Binding conditions
+#   - Pending PVC troubleshooting
+# Expected result: The PVC remains Pending because the available PV is smaller than the requested capacity.
+
+# Your challenge: Inspect the PVC events. Explain why Kubernetes cannot bind the claim to the available PV. Then change the PVC 
+#                 request to 500Mi and observe the result (PVC is immutable so delete and create again ).
+
+
+apiVersion: v1
+kind: PersistentVolume
+metadata: 
+  name: pv-capacity-1gi
+spec: 
+  capacity: 
+    storage: 1Gi
+  persistentVolumeReclaimPolicy: Retain 
+  volumeMode: Filesystem
+  accessModes: 
+    - ReadWriteOnce
+  storageClassName: ""
+  hostPath: 
+    path: /var/local/k8s-storage/capacity-test
+    type: DirectoryOrCreate
+  nodeAffinity: 
+    required: 
+      nodeSelectorTerms: 
+        - matchExpressions: 
+            - key: kubernetes.io/hostname
+              operator: In
+              values: 
+                - k8s-lab-worker
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: 
+  name: pvc-request-2gi
+spec: 
+  resources: 
+    requests: 
+      storage: 2Gi
+  
+  storageClassName: ""
+  volumeMode: Filesystem
+  accessModes: 
+    - ReadWriteOnce 

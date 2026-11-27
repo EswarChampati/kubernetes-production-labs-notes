@@ -1,0 +1,45 @@
+# Question: Create a StorageClass named sc-dynamic. Create a 2Gi PVC using it. Mount the PVC into a BusyBox Pod and write a file.
+#   - Do not manually create a PV.
+#   - Observe how Kubernetes creates the PV automatically.
+#   - Check which StorageClass is associated with the generated PV.
+# Concepts: Dynamic provisioning, provisioner, StorageClass, PVC-to-PV binding.
+
+# Challenge: Trace the complete workflow from PVC creation to PV creation and Pod volume mounting. 
+# Which component actually provisions the storage?
+
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: sc-dynamic
+provisioner: rancher.io/local-path
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Delete
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dynamic-pvc
+spec: 
+  storageClassName: sc-dynamic
+  accessModes: 
+    - ReadWriteOnce
+  resources: 
+    requests: 
+      storage: 2Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: dynamic-pod
+spec: 
+  containers: 
+    - name: busybox
+      image: busybox
+      command: ["sh", "-c", "echo dynamic-provisioning-works > /data/test.txt && sleep 36000"]
+      volumeMounts: 
+        - name: storage
+          mountPath: /data
+  volumes:
+    - name: storage
+      persistentVolumeClaim: 
+        claimName: dynamic-pvc

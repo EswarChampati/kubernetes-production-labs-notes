@@ -1,0 +1,57 @@
+# Task: Create a PV with the label tier=fast. Configure the PVC to select only PVs with that label.
+
+#   Concepts covered:
+#   - PV labels
+#   - PVC selectors
+#   - Matching rules
+#   - Static binding
+# Expected result: PVC becomes Bound when the selector matches the PV label.
+
+# Change the sleector label to tier: slow and delete the pvc and recreate it again
+
+
+apiVersion: v1
+kind: PersistentVolume
+metadata: 
+  name: pv-fast-tier
+  labels: 
+    tier: fast
+spec: 
+  capacity: 
+    storage: 1Gi
+  volumeMode: Filesystem
+  accessModes: 
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain 
+  storageClassName: ""
+  hostPath: 
+    type: DirectoryOrCreate
+    path: /var/local/k8s-storage/fast-tier
+  
+  nodeAffinity: 
+    required: 
+      nodeSelectorTerms: 
+        - matchExpressions: 
+            - key: kubernaetes.io/hostname
+              operator: In
+              values: 
+                - k8s-lab-worker
+
+---
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: 
+  name: pvc-fast-tier
+spec: 
+  selector: 
+    matchLabels: 
+      tier: fast
+  
+  volumeMode: Filesystem
+  accessModes: 
+    - ReadWriteOnce
+  storageClassName: ""
+  resources: 
+    requests: 
+      storage: 500Mi

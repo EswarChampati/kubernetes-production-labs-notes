@@ -1,0 +1,92 @@
+# Question 1 – Create a static PV and PVC
+
+# Task: Create a 1Gi PersistentVolume and a 500Mi PersistentVolumeClaim. Bind the PVC to the PV and mount it into an NGINX container at /data.
+
+# Concepts covered:
+#   - PV and PVC creation
+#   - Static provisioning
+#   - PV/PVC binding
+#   - storageClassName
+#   - persistentVolumeReclaimPolicy
+# Expected result: PVC status becomes Bound, and the application can write data to /data.
+
+# try to write toe data into the pod in that path and check in the worker node then dleete te deployment and check and delete the 
+# pvc and check the status of the pv then edit that pv by removing hte claimRef and check the statos fof the pv 
+
+apiVersion: v1 
+kind: PersistentVolume
+metadata: 
+  name: pv-static-1gi
+  labels: 
+    lab: static-pv
+spec: 
+  capacity:
+    storage: 1Gi
+
+  storageClassName: ""
+  accessModes: 
+    - ReadWriteOnce
+  volumeMode: Filesystem
+  persistentVolumeReclaimPolicy: Retain
+  hostPath:
+    path: /var/local/k8s-storage/static-pv
+    type: DirectoryOrCreate
+
+  nodeAffinity: 
+    required: 
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: 
+                - k8s-lab-worker
+
+---
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: 
+  name: pvc-static-500mi
+spec: 
+  resources: 
+    requests: 
+      storage: 500Mi
+  accessModes: 
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeMode: Filesystem
+  selector: 
+    matchLabels: 
+      lab: static-pv
+
+---
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-pv-demo
+spec:
+  selector:
+    matchLabels:
+      app: nginx-pv-demo
+  template:
+    metadata:
+      labels:
+        app: nginx-pv-demo
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: k8s-lab-worker
+      containers:
+      - name: nginx
+        image: nginx
+        ports:
+        - containerPort: 80
+        volumeMounts: 
+          - name: app-storage
+            mountPath: /data
+      
+      volumes: 
+        - name: app-storage
+          persistentVolumeClaim: 
+            claimName: pvc-static-500mi
+      

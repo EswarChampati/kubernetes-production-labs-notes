@@ -1,0 +1,93 @@
+# File: 01-storageclass-reclaim-policy.yaml
+
+# Question: Create two StorageClasses using the Rancher Local Path Provisioner.
+#   - sc-delete: reclaim policy Delete.
+#   - sc-retain: reclaim policy Retain.
+#   - Create one PVC using each StorageClass.
+#   - Write data into both volumes, delete the Pods and PVCs.
+#   - Compare the PV lifecycle and retained data.
+# Concepts: StorageClass, provisioner, reclaim policy, PV lifecycle, dynamic provisioning.
+
+# Challenge: Explain why the PV associated with Retain remains after PVC deletion, while the Delete policy requests reclamation
+# of the backing storage.
+
+# data will be stored in the respective worknode under this path: /opt/local-path-provisioner/ with the name like pvc
+
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: sc-delete
+provisioner: rancher.io/local-path
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Delete
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: sc-retain
+provisioner: rancher.io/local-path
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: 
+  name: pvc-delete
+spec: 
+  resources: 
+    requests: 
+      storage: 1Gi
+  storageClassName: sc-delete
+  accessModes: 
+    - ReadWriteOnce
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: 
+  name: pvc-retain
+spec: 
+  storageClassName: sc-retain
+  accessModes: 
+    - ReadWriteOnce
+  resources: 
+    requests: 
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: delete-pod
+spec: 
+  containers: 
+    - name: app
+      image: busybox
+      command: ["sh", "-c", "echo delete-data > /data/test.txt && sleep 36000"] 
+      volumeMounts:
+        - name: storage
+          mountPath: /data
+  
+  volumes:
+    - name: storage
+      persistentVolumeClaim: 
+        claimName: pvc-delete
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: retain-pod
+spec: 
+  containers: 
+    - name: app
+      image: busybox
+      command: ["sh", "-c", "echo retain-data > /data/test.txt && sleep 36000"] 
+      volumeMounts:
+        - name: storage
+          mountPath: /data
+  
+  volumes:
+    - name: storage
+      persistentVolumeClaim: 
+        claimName: pvc-retain
+        
+      
+  

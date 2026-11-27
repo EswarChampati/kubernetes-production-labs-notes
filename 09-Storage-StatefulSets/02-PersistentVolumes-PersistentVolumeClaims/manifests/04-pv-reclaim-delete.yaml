@@ -1,0 +1,71 @@
+# Create a PersistentVolume with persistentVolumeReclaimPolicy: Delete and a PersistentVolumeClaim. 
+# Bind the PVC to the PV and mount it into a BusyBox Pod.
+# Write data into the mounted volume. Delete the Pod first, then delete the PVC.
+# Observe what happens to the PV and the underlying storage.
+
+apiVersion: v1
+kind: PersistentVolume
+metadata: 
+  name: pv-delete-demo
+spec: 
+  capacity: 
+    storage: 1Gi
+  volumeMode: Filesystem
+  accessModes: 
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Delete   # Delete will work only when the path is in the /tmp it wont work in the other path
+  storageClassName: ""
+  hostPath: 
+    path: /var/local/k8s-storage/delete-demo
+    type: DirectoryOrCreate
+  nodeAffinity: 
+    required: 
+      nodeSelectorTerms: 
+        - matchExpressions: 
+            - key: kubernetes.io/hostname
+              operator: In
+              values: 
+                - k8s-lab-worker
+
+---
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: 
+  name: pvc-delete-demo
+spec: 
+  volumeMode: Filesystem
+  accessModes: 
+    - ReadWriteOnce
+  storageClassName: ""
+  
+  resources: 
+    requests: 
+      storage: 500Mi
+
+--- 
+  
+apiVersion: v1
+kind: Pod
+metadata: 
+  name: delete-demo-pod
+spec: 
+  nodeSelector: 
+    kubernetes.io/hostname: k8s-lab-worker
+  containers: 
+    - name: busybox
+      image: busybox
+      command: 
+        - sh
+        - -c 
+        - "echo 'Data before PVC deletion' > /data/important.txt && sleep 36000"
+      volumeMounts:
+        - name: delete-storage
+          mountPath: /data
+  
+  volumes: 
+    - name: delete-storage
+      persistentVolumeClaim:
+        claimName: pvc-delete-demo
+
+  

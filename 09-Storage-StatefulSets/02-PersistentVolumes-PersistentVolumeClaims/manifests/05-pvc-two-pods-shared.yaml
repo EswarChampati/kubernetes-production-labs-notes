@@ -1,0 +1,99 @@
+# Task: Create one PV and one PVC with ReadWriteMany. Mount the same PVC into two Pods on the same kind worker node.
+#   - Pod 1 writes to a shared log.
+#   - Pod 2 reads the same log.
+#   - Verify that both Pods access the same file.
+# Concepts covered:
+#   - Access modes
+#   - PVC reuse by multiple Pods
+#   - Shared storage
+#   - Pod-to-volume mounting
+# Expected result: Pod 2 can read the file written by Pod 1.
+
+apiVersion: v1
+kind: PersistentVolume
+metadata: 
+  name: pv-shared-rwx
+spec: 
+  capacity: 
+    storage: 1Gi
+  storageClassName: "" 
+  volumeMode: Filesystem
+  accessModes: 
+    - ReadWriteMany
+  hostPath: 
+    path: /var/local/k8s-storage/shared-rwx
+    type: DirectoryOrCreate
+  
+  nodeAffinity: 
+    required: 
+      nodeSelectorTerms: 
+        - matchExpressions: 
+            - key: kubernetes.io/hostname
+              operator: In
+              values: 
+                - k8s-lab-worker
+          
+--- 
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: 
+  name: pvc-shared-rwx
+spec: 
+  volumeMode: Filesystem
+  accessModes: 
+    - ReadWriteMany
+  storageClassName: ""
+  resources: 
+    requests: 
+      storage: 500Mi
+
+--- 
+apiVersion: v1
+kind: Pod
+metadata: 
+  name: shared-writer
+spec: 
+  nodeSelector: 
+    kubernetes.io/hostname: k8s-lab-worker
+  containers: 
+    - name: writer
+      image: busybox
+      command: 
+        - sh
+        - -c
+        - "while true; do date >> /data/shared.log; sleep 5; done"
+      volumeMounts: 
+        - name: shared-storage
+          mountPath: /data
+  
+  volumes: 
+    - name: shared-storage
+      persistentVolumeClaim: 
+        claimName: pvc-shared-rwx
+
+--- 
+apiVersion: v1
+kind: Pod
+metadata: 
+  name: shared-reader
+spec: 
+  nodeSelector: 
+    kubernetes.io/hostname: k8s-lab-worker
+  containers: 
+    - name: reader
+      image: busybox
+      command: 
+        - sh
+        - -c
+        - "while true; do echo 'Reading shared file'; cat /data/shared.log 2>/dev/null; sleep 10; done"
+      volumeMounts: 
+        - name: shared-storage
+          mountPath: /data
+          readOnly: true
+  
+  volumes: 
+    - name: shared-storage
+      persistentVolumeClaim: 
+        claimName: pvc-shared-rwx
+
+        
