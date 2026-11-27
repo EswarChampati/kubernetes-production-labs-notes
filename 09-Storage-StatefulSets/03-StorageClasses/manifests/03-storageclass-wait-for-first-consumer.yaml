@@ -1,0 +1,48 @@
+# Question: Create two StorageClasses:
+#   - sc-immediate using Immediate.
+#   - sc-wffc using WaitForFirstConsumer.
+#   Create one PVC for each class. Initially, do not create any Pods. Observe their statuses. Then create Pods that consume the claims.
+
+# Concepts: Volume binding modes, scheduler coordination, delayed provisioning.
+
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata: 
+  name: sc-immediate
+provisioner: rancher.io/local-path
+volumeBindingMode: Immediate
+reclaimPolicy: Delete
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: sc-wffc
+reclaimPolicy: Delete
+provisioner: rancher.io/local-path
+volumeBindingMode: WaitForFirstConsumer
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: immediate-pvc
+spec: 
+  storageClassName: sc-immediate
+  accessModes: 
+    - ReadWriteOnce
+  resources:
+    requests: 
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: wffc-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: sc-wffc
+  resources:
+    requests:
+      storage: 1Gi
+
+  

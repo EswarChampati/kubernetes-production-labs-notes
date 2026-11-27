@@ -1,0 +1,45 @@
+# Question: Create a StorageClass with allowVolumeExpansion: true. Create a 1Gi PVC, then edit it to request 2Gi.
+#   - Check whether the PVC request changes.
+#   - Inspect the PV capacity.
+#   - Determine whether the provisioner actually supports expansion.
+#   - Explain the difference between allowing expansion in the StorageClass
+# Concepts: allowVolumeExpansion, PVC resizing.  
+# i think rancher wont support the resizing 
+
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: sc-expandable
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer
+provisioner: rancher.io/local-path
+reclaimPolicy: Delete
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: 
+  name: expandable-pvc
+spec: 
+  accessModes: 
+    - ReadWriteOnce. # rancher dont support read write many 
+  storageClassName: sc-expandable
+  resources: 
+    requests: 
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: expandable-pod
+spec: 
+  containers: 
+    - name: busybox
+      image: busybox
+      command: ["sh", "-c", "sleep 36000"]
+      volumeMounts:
+        - name: storage
+          mountPath: /data
+  volumes:
+    - name: storage
+      persistentVolumeClaim:
+        claimName: expandable-pvc
