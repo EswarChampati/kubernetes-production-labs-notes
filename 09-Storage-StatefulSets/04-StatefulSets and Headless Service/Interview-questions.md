@@ -291,3 +291,5 @@ We generally use a Normal Service for application clients that need a common end
 We use a Headless Service when applications need to discover and communicate with individual Pods, especially in distributed stateful systems such as PostgreSQL clusters and Kafka brokers.
 
 A Headless Service does not itself implement database replication or Kafka clustering. Those behaviours are implemented by the respective applications.
+
+Via the ranher even though we dleete the statefulest pod and then it will be recreated but may not be in teh same node so we cant have the previous data cause it is scheduled on the dfferent node, as there is no shared storage so it will be difficult in ind cluster
