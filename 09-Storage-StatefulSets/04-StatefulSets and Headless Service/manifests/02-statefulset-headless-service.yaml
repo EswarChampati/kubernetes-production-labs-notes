@@ -1,0 +1,53 @@
+# Scenario: You are deploying a distributed application where each replica must communicate with other replicas using a stable DNS name.
+
+# For example:
+#   - node-0 communicates with node-1.
+#   - node-1 communicates with node-2.
+#   - Every replica needs a predictable network identity.
+# Your task:
+#   1. Create a Headless Service.
+#   2. Deploy a StatefulSet with three replicas.
+#   3. Verify individual Pod DNS records.
+#   4. Discover all replicas using the Service DNS name.
+#   5. Scale the StatefulSet from three to five replicas.
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: database-headless
+spec: 
+  selector: 
+    app: database-node
+  clusterIP: None
+  ports: 
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: 
+  name: database-node
+spec: 
+  serviceName: database-headless
+  replicas: 5
+  selector: 
+     matchLabels: 
+        app: database-node
+  template: 
+    metadata: 
+      labels: 
+        app: database-node
+    spec: 
+      containers: 
+        - name: database
+          image: busybox
+          command: 
+            - sh
+            - -c
+            - |
+              echo "I am $(hostname)"
+              sleep 36000
+          ports:
+            - name: database
+              containerPort: 5432
+          

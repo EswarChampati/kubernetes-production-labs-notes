@@ -1,0 +1,66 @@
+# Scenario: You are deploying a stateful application with three replicas. Each replica must have:
+#   - A stable Pod identity.
+#   - Its own persistent volume.
+#   - Persistent data even when the Pod is deleted and recreated.
+# Your task:
+#   1. Create a headless Service.
+#   2. Create a StatefulSet with three replicas.
+#   3. Use volumeClaimTemplates to create one PVC per replica.
+#   4. Write a different file from each Pod.
+#   5. Delete one Pod and verify that the replacement Pod uses the same PVC.
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: basic-statefulset
+spec: 
+  clusterIP: None
+  selector: 
+    app: basic-statefulset
+     
+  ports:
+    - port: 80
+      targetPort: 80
+    
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: 
+  name: basic-statefulset
+spec: 
+  replicas: 3
+  serviceName: basic-statefulset
+  
+  selector: 
+    matchLabels: 
+      app: basic-statefulset
+
+  template: 
+    metadata: 
+      labels: 
+        app: basic-statefulset
+    spec: 
+      containers: 
+        - name: app
+          image: busybox
+          command: 
+            - sh
+            - -c
+            - | 
+                echo "Data belongs to $(hostname)" > /data/identity.txt
+                sleep 36000
+          
+          volumeMounts:
+            - name: app-data
+              mountPath: /data
+  
+  volumeClaimTemplates: 
+    - metadata: 
+        name: app-data
+      spec: 
+        accessModes: 
+          - ReadWriteOnce
+        storageClassName: standard
+        resources:
+          requests:
+            storage: 1Gi

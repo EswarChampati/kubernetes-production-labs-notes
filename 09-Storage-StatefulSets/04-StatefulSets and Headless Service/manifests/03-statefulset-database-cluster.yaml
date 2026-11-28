@@ -1,0 +1,76 @@
+# ou need to deploy a three-replica database-style application. Each replica needs its own persistent storage and stable network identity.
+
+# You must demonstrate:
+#   - Three StatefulSet replicas.
+#   - One PVC per replica.
+#   - Headless Service.
+#   - Independent data directories.
+#   - Scaling from three to five replicas.
+#   - Pod deletion and recovery.
+#   - Data persistence.
+
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: sc-database-lab
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Delete  # PV and backing storage deletion requested, it is regrading the pv
+provisioner: rancher.io/local-path
+
+---
+apiVersion: v1
+kind: Service
+metadata: 
+  name: database-cluster
+spec:
+  clusterIP: None
+  selector:
+    app: database-cluster
+  ports: 
+    - port: 5432
+      targetPort: 5432
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: 
+  name: database-cluster
+spec: 
+  replicas: 3
+  selector: 
+    matchLabels: 
+      app: database-cluster
+  serviceName: database-cluster
+  persistentVolumeClaimRetentionPolicy:  # PVC is not deleted, so PV reclaim policy has not been triggered.
+    whenDeleted: Delete # it is regrading the pvc
+    whenScaled: Delete
+  template: 
+    metadata:  
+       labels: 
+          app: database-cluster
+    spec:
+      containers: 
+        - name: database
+          image: busybox
+          command: 
+            - sh
+            - -c
+            - |
+              echo "Database node: $(hostname)" > /data/node-info.txt
+              sleep 36000
+          ports: 
+            - containerPort: 5432
+          volumeMounts: 
+            - name: database-storage
+              mountPath: /data
+  
+  volumeClaimTemplates: 
+    - metadata: 
+        name: database-storage
+      spec: 
+        resources:
+          requests: 
+            storage: 1Gi
+        storageClassName: sc-database-lab
+        accessModes: 
+          - ReadWriteOnce
