@@ -1,47 +1,90 @@
+
 # VPA Interview Questions
 
-> **Source note:** The supplied VPA interview-question section contained the HPA questions and answers below. They are retained here so none of the supplied material is lost. These questions describe HPA, not VPA. The VPA concepts, configuration and update modes are documented in `../Understanding/vpa.md`.
+## 1. What is VPA?
 
-## 1. What is HPA?
+VPA (Vertical Pod Autoscaler) automatically adjusts CPU and memory resource requests (and optionally limits, depending on configuration) for containers based on their resource usage.
 
-HPA (Horizontal Pod Autoscaler) automatically increases or decreases the number of Pod replicas based on CPU, memory or custom metrics to handle workload demand.
+## 2. What is the difference between HPA and VPA?
 
-## 2. Explain the architecture and working of HPA in Kubernetes.
-
-Metrics Server collects CPU and memory metrics and exposes them through the Metrics API. The HPA controller compares actual usage with the target defined in the HPA YAML and updates the Deployment's desired replica count through the Scale API. The Deployment controller updates its ReplicaSet, and the ReplicaSet controller creates or deletes Pods to match the desired count.
-
-## 3. What is the HPA scaling formula?
-
-\[
-\text{Desired Replicas} =
-\left\lceil
-\text{Current Replicas}\times
-\frac{\text{Current Metric}}{\text{Target Metric}}
-\right\rceil
-\]
-
-## 4. What happens if HPA has multiple metrics?
-
-HPA calculates the desired replica count independently for each metric and selects the largest recommended replica count.
-
-## 5. Does HPA monitor CPU requests or limits?
-
-HPA CPU utilization is calculated based on CPU requests, not CPU limits.
-
-## 6. Do we need to define CPU requests in Deployment YAML?
-
-Yes. For CPU utilization-based HPA, define CPU requests in the container specification.
-
-## 7. To which Kubernetes resources can we apply HPA?
-
-HPA can target scalable resources that expose the Kubernetes Scale subresource.
-
-| Resource | HPA support |
+| HPA | VPA |
 |---|---|
-| Deployment | Yes |
-| StatefulSet | Yes |
-| ReplicaSet | Yes |
+| Horizontal Pod Autoscaler | Vertical Pod Autoscaler |
+| Increases/decreases Pod replicas | Adjusts CPU and memory allocation |
+| Scales out/in | Scales up/down |
+| Uses CPU, memory, custom metrics | Uses historical and current resource usage |
+| Creates or removes Pods through workload controllers | May require Pod recreation to apply resource changes |
 
-## 8. What happens when HPA reaches maximum replicas?
+## 3. When do we use HPA vs VPA?
 
-HPA stops scaling up when the desired replica count reaches `maxReplicas`, even if CPU or memory utilization remains above the target. It marks the condition `ScalingLimited=True`.
+| HPA | VPA |
+|---|---|
+| High traffic applications | Applications with unpredictable resource requirements |
+| Web applications and APIs | Memory-intensive applications |
+| Microservices with multiple replicas | Applications needing right-sized CPU/memory |
+| Workloads needing horizontal scalability | Workloads where changing replica count is less useful |
+
+## 4. How does Kubernetes handle Node Autoscaling?
+
+1. HPA increases the number of Pods.
+2. Kubernetes Scheduler tries to schedule the new Pods.
+3. If insufficient node resources exist, Pods remain Pending.
+4. Cluster Autoscaler detects unschedulable Pods.
+5. It requests additional worker nodes from the cloud provider.
+6. New nodes join the cluster and Scheduler places Pods on them.
+
+## 5. How does Node Autoscaling work in AWS EKS?
+
+In EKS, node autoscaling is commonly handled using:
+
+- Cluster Autoscaler
+- Karpenter
+
+These components automatically provision or remove worker nodes based on workload requirements and available cluster capacity.
+
+## 6. Is VPA available by default in Kubernetes?
+
+No. Unlike HPA, VPA is not included in the default Kubernetes installation. It must be installed separately using its CRDs and controller components.
+
+
+# VPA Architecture and Working
+
+## 7. Explain the Architecture of VPA and Its Step-by-Step Working.
+
+### Step-by-Step Working
+
+**1. Metrics Server**
+
+Collects CPU and memory usage from Kubelets and exposes them through the Kubernetes Metrics API.
+
+**2. API Server**
+
+Provides access to metrics and workload information to VPA components.
+
+**3. VPA Recommender**
+
+- Fetches resource usage data.
+- Analyses historical and current CPU/memory consumption.
+- Calculates `LowerBound`, `Target` and `UpperBound` recommendations.
+- Updates the VPA resource status.
+
+**4. VPA Updater**
+
+- Compares the existing Pod resource allocation with the recommendations.
+- If an update is necessary, it decides whether the Pod should be evicted.
+
+**5. Pod Eviction**
+
+The VPA Updater evicts the existing Pod through the Kubernetes Eviction API.
+
+**6. Workload Controller**
+
+Deployment Controller (through its ReplicaSet) or StatefulSet Controller detects the missing Pod and creates a replacement.
+
+**7. VPA Admission Controller**
+
+Intercepts the new Pod admission request and modifies its CPU/memory requests and limits according to the VPA recommendation and policy.
+
+**8. New Pod**
+
+The new Pod starts with the updated resource configuration.
