@@ -90,11 +90,11 @@ spec:
           cpu: "2"
           memory: 2Gi
 
-        controlledResources:
+        controlledResources:  # These are the default vaules
           - cpu
           - memory
 
-        controlledValues: RequestsAndLimits
+        controlledValues: RequestsAndLimits  # This is the default value 
 ```
 
 This example:

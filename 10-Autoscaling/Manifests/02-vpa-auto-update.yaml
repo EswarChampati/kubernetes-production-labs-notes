@@ -1,0 +1,70 @@
+# Configure VPA to automatically update resource requests for an application.
+
+# Your requirements:
+#   1. Deploy an application with initial CPU and memory requests.
+#   2. Configure VPA using Recreate mode.
+#   3. Set minimum and maximum allowed resources.
+#   4. Observe how VPA recommendations change.
+#   5. Observe Pod recreation when the VPA updater applies new resource recommendations.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata: 
+  name: vpa-auto-app
+spec: 
+  replicas: 2
+  selector:
+    matchLabels: 
+      app: vpa-auto-app
+  template:
+    metadata:
+      labels: 
+        app: vpa-auto-app
+    spec:
+      containers:
+        - name: app
+          image: polinux/stress
+          command: 
+            - stress
+            - --cpu
+            - "1"
+            - --vm
+            - "1"
+            - --vm-bytes
+            - 150M
+            - --vm-hang
+            - "1"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 100Mi
+            limits:
+              cpu: "1"
+              memory: 400Mi
+
+---
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata: 
+  name: vpa-auto-app
+spec: 
+  targetRef: 
+    apiVersion: apps/v1
+    kind: Deployment
+    name: vpa-auto-app
+  
+  updatePolicy:
+    updateMode: "Recreate"
+
+  resourcePolicy:
+    containerPolicies: 
+      - containerName: app
+        minAllowed:  # these are for the requests only and not for the limits event hought the controlledValues are requestsandlimits
+          cpu: 100m
+          memory: 100Mi
+        maxAllowed:
+          cpu: 1
+          memory: 500Mi
+        controlledResources:
+          - cpu
+          - memory

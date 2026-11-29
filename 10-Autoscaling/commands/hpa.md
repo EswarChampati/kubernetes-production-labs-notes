@@ -44,3 +44,9 @@ kubectl run load-generator \
 kubectl delete pod load-generator -n autoscaling-lab
 
 default scaledwn windows is 5 mins so pods come down after 5 mins
+
+kubectl run behavior-load \
+  --image=busybox:1.36 \
+  --restart=Never \
+  -- /bin/sh -c \
+  "while true; do wget -q -O- http://behavior-app; done"

@@ -1,0 +1,71 @@
+# Deploy an application with CPU and memory resource requests. Configure VPA in Off mode.
+
+# Your requirements:
+#   1. Deploy an application with one replica.
+#   2. Create a VPA targeting the Deployment.
+#   3. Set updateMode: Off.
+#   4. Generate workload.
+#   5. Inspect the VPA recommendations.
+#   6. Verify that VPA does not automatically change the running Pod's resources.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata: 
+  name: vpa-app
+spec: 
+  replicas: 2
+  selector:
+    matchLabels: 
+      app: vpa-app
+  template: 
+    metadata: 
+     labels:
+       app: vpa-app
+    spec:
+      containers: 
+        - name: app
+          image: polinux/stress
+          command:
+            - stress
+            - --cpu
+            - "1"
+            - --vm
+            - "1"
+            - --vm-bytes
+            - 100M
+            - --vm-hang
+            - "1"
+          resources: 
+            requests: 
+              cpu: 100m
+              memory: 100Mi
+            limits: 
+              cpu: 500m
+              memory: 300Mi
+---
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: vpa-app
+spec: 
+  targetRef:
+    kind: Deployment
+    apiVersion: apps/v1
+    name: vpa-app
+  updatePolicy:
+    updateMode: "Off"
+  resourcePolicy: 
+    containerPolicies:
+      - containerName: app
+        minAllowed:
+          cpu: 50m
+          memory: 50Mi
+        maxAllowed:
+          cpu: 1
+          memory: 500Mi
+  
+        controlledResources: 
+          - cpu
+          - memory
+
+        controlledValues: RequestsAndLimits
