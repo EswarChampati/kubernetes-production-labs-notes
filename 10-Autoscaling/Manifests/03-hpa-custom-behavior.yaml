@@ -1,0 +1,89 @@
+# Configure HPA to scale up quickly but scale down gradually.
+
+# Requirements:
+#   - Minimum replicas: 2.
+#   - Maximum replicas: 10.
+#   - CPU target: 60%.
+#   - Scale up: allow up to 100% increase or four additional Pods every 30 seconds.
+#   - Scale down: use a 120-second stabilization window.
+#   - Observe how the behavior affects scaling.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: behavior-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels: 
+      app: behavior-app
+  template: 
+    metadata: 
+      labels: 
+        app: behavior-app
+    spec: 
+      containers: 
+        - name: php-apache
+          image: registry.k8s.io/hpa-example
+          ports: 
+            - containerPort: 80
+          resources: 
+            requests:
+              cpu: 200m
+              memory: 64Mi
+            limits: 
+              cpu: 500m
+              memory: 128Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata: 
+  name: behavior-app
+spec:
+  selector: 
+    app: behavior-app
+  ports: 
+    - port: 80
+      targetPort: 80
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: 
+  name: behavior-app-hpa
+spec: 
+  scaleTargetRef: 
+    kind: Deployment
+    apiVersion: apps/v1                 
+    name: behavior-app
+  minReplicas: 2
+  maxReplicas: 10
+
+  metrics: 
+    - type: Resource
+      resource: 
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+  
+  behavior:
+    scaleUp: 
+      stabilizationWindowSeconds: 0
+      policies: 
+        - type: Percent
+          value: 100
+          periodSeconds: 30
+        - type: Pods
+          value: 4
+          periodSeconds: 30
+      selectPolicy: Max
+    
+    scaleDown: 
+      stabilizationWindowSeconds: 120
+      policies: 
+        - type: Pods 
+          value: 1
+          periodSeconds: 60
+      selectPolicy: Max

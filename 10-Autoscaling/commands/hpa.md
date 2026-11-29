@@ -33,3 +33,14 @@ Check these important fields:
 | Targets | Current utilization vs target utilization |
 | Conditions | `AbleToScale`, `ScalingActive`, `ScalingLimited` |
 | Events | Successful scaling or errors |
+
+
+kubectl run load-generator \
+  --image=busybox:1.36 \
+  --restart=Never \
+  -- /bin/sh -c \
+  "while true; do wget -q -O- http://cpu-app; done"
+
+kubectl delete pod load-generator -n autoscaling-lab
+
+default scaledwn windows is 5 mins so pods come down after 5 mins

@@ -1,0 +1,68 @@
+# Deploy an application with one replica and configure HPA to maintain average CPU utilization around 50%.
+
+# Your requirements:
+#   1. Minimum replicas: 1.
+#   2. Maximum replicas: 6.
+#   3. CPU request: 200m.
+#   4. HPA target CPU utilization: 50%.
+#   5. Generate CPU load and observe the replica count.
+#   6. Stop the load and observe scale-down.
+
+
+apiVersion: apps/v1
+kind: Deployment
+metadata: 
+  name: cpu-app
+spec: 
+  replicas: 1
+  selector: 
+    matchLabels: 
+      app: cpu-app
+  template: 
+    metadata:
+      labels: 
+        app: cpu-app
+    
+    spec: 
+      containers: 
+        - name: php-apache
+          image: registry.k8s.io/hpa-example
+          ports: 
+            - containerPort: 80
+          resources: 
+            requests: 
+              cpu: 200m
+              memory: 64Mi
+            limits: 
+              cpu: 500m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cpu-app
+spec: 
+  selector: 
+    app: cpu-app
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: 
+  name: cpu-app-hpa
+spec: 
+  scaleTargetRef:
+    kind: Deployment
+    apiVersion: apps/v1
+    name: cpu-app
+  minReplicas: 1
+  maxReplicas: 6
+  metrics: 
+    - type: Resource
+      resource: 
+        name: cpu
+        target: 
+          type: Utilization
+          averageUtilization: 50

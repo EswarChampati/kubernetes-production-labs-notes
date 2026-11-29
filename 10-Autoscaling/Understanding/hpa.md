@@ -33,7 +33,9 @@ spec:
   behavior:
     scaleUp:
       stabilizationWindowSeconds: 0
-      policies:
+      policies:  # how many pods Kubernetes is allowed to add or remove within a particular time period.
+      # Pods: Controls scaling based on a fixed number of pods.
+      # Percent: Controls scaling based on a percentage of the current number of replicas.
         - type: Percent
           value: 100
           periodSeconds: 60

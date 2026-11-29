@@ -1,0 +1,64 @@
+# Deploy an application that consumes memory and configure HPA to scale when average memory usage reaches 70% of the memory request.
+
+# Your requirements:
+#   1. Minimum replicas: 1.
+#   2. Maximum replicas: 4.
+#   3. Memory request: 100Mi.
+#   4. Memory limit: 300Mi.
+#   5. HPA target memory utilization: 70%.
+# 6. Generate memory load and observe scaling.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata: 
+  name: memory-app
+spec: 
+  replicas: 1
+  selector: 
+    matchLabels: 
+      app: memory-app
+  template:
+    metadata: 
+      labels: 
+        app: memory-app
+    spec: 
+      containers:
+        - name: memory-consumer
+          image: polinux/stress
+          command: 
+            - stress
+            - --vm
+            - "1"
+            - --vm-bytes
+            - 150M
+            - --vm-hang
+            - "1"
+          resources: 
+            requests:
+              memory: 100Mi
+              cpu: 100m  
+            limits: 
+              memory: 300Mi
+              cpu: 500m
+           
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: memory-app-hpa
+spec:
+  scaleTargetRef: 
+    apiVersion: apps/v1
+    kind: Deployment
+    name: memory-app
+  
+  minReplicas: 1
+  maxReplicas: 4
+
+  metrics: 
+    - type: Resource
+      resource: 
+        name: memory
+        target: 
+          type: Utilization
+          averageUtilization: 70
